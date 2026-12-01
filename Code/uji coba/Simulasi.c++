@@ -2,566 +2,426 @@
 #include <string>
 #include <fstream>
 #include <iomanip>
-#include <limits>
-
+#include <cstdlib>
 using namespace std;
 
-const string FILE_RIWAYAT = "riwayat_antrean.txt";
-const string FILE_LOG = "log_layanan.txt";
+const int MAKS = 100;                       
+
+const string FILE_PELANGGAN = "pelanggan.txt";
+const string FILE_ANTREAN   = "antrean.txt";
+
 const string MENUNGGU = "Menunggu";
 const string DILAYANI = "Sedang Dilayani";
-const string SELESAI = "Selesai";
+const string SELESAI  = "Selesai";
 
-const int MAKS_PELANGGAN = 100;
-const int MAKS_ANTREAN = 100;
-
-// Deklarasi awal
-bool punyaAntreanAktif(const string &id);
-void catatLog(int nomor, const string &idPelanggan, const string &status);
-
-// Format nomor: A001
-string formatNomor(int n) {
-    if (n < 10) return "A00" + to_string(n);
-    if (n < 100) return "A0" + to_string(n);
-    return "A" + to_string(n);
-}
-
-// Baca pilihan menu (-1 jika bukan angka)
-int bacaPilihan() {
-    int p;
-    cout << "Pilihan: ";
-    if (!(cin >> p)) {
-        if (cin.eof()) return 0;   // input habis
-        cin.clear();
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
-        return -1;
-    }
-    return p;
-}
-
-// MAHASISWA 1
 struct Pelanggan {
-    string id;
+    string id;                              
     string nama;
 };
 
-Pelanggan daftarPelanggan[MAKS_PELANGGAN];
-Pelanggan *ptrPelanggan = daftarPelanggan;
+struct Antrian {
+    int    nomor;                        
+    string idPelanggan;                     
+    string status;                          
+};
+
+Pelanggan daftarPelanggan[MAKS];
+Antrian   daftarAntrean[MAKS];
+
+Pelanggan *ptrPelanggan = daftarPelanggan;  // pointer ke elemen pertama array
+Antrian   *ptrAntrean   = daftarAntrean;
+
 int jumlahPelanggan = 0;
-int urutID = 1;
+int jumlahAntrean   = 0;
+int urutID          = 1;                    // untuk membuat ID PLG01, PLG02, ...
+int nomorBerikutnya = 1;                    // untuk membuat nomor A001, A002, ...
 
-int nomorAntreanBerikutnya = 1;
 
-string buatIDPelanggan() {
-    string nomor = (urutID < 10 ? "0" : "") + to_string(urutID);
-    urutID++;
-    return "PLG" + nomor;
+string pad(int angka, int lebar) {
+    string s = to_string(angka);
+    while ((int)s.size() < lebar) s = "0" + s;
+    return s;
 }
 
-int buatNomorAntrean() {
-    return nomorAntreanBerikutnya++;
+// Nomor antrean ditampilkan dengan format A001
+string formatNomor(int nomor) {
+    return "A" + pad(nomor, 3);
 }
 
-// Cari indeks pelanggan
-int cariIndexPelanggan(const string &id) {
-    for (int i = 0; i < jumlahPelanggan; i++) {
-        if ((ptrPelanggan + i)->id == id) {
-            return i;
-        }
+// Baca satu baris teks dari keyboard
+string bacaTeks(const string &pesan) {
+    string teks;
+    cout << pesan;
+    if (!getline(cin, teks)) exit(0);    
+    return teks;
+}
+
+// Baca angka dari keyboard. Hasil -1 jika inputnya bukan angka
+int bacaAngka(const string &pesan) {
+    string teks = bacaTeks(pesan);
+    if (teks.empty() || teks.size() > 6) return -1;
+    if (teks.find_first_not_of("0123456789") != string::npos) return -1;
+    return stoi(teks);
+}
+
+Pelanggan *cariPelanggan(const string &id) {
+    for (Pelanggan *p = ptrPelanggan; p < ptrPelanggan + jumlahPelanggan; p++) {
+        if (p->id == id) return p;
     }
-    return -1;
+    return nullptr;
 }
 
-// Ambil nama pelanggan
-string cariNamaPelanggan(const string &id) {
-    int idx = cariIndexPelanggan(id);
-    if (idx == -1) return "(dihapus)";
-    return (ptrPelanggan + idx)->nama;
+// Ambil nama dari ID pelanggan 
+string namaDari(const string &id) {
+    Pelanggan *p = cariPelanggan(id);
+    if (p == nullptr) return "(dihapus)";
+    return p->nama;
 }
 
 // Validasi nama
 bool namaValid(const string &nama) {
-    int panjang = nama.length();
-
-    if (panjang < 3) {
+    if (nama.length() < 3) {
         cout << "Nama pelanggan minimal 3 karakter.\n";
         return false;
     }
-
-    for (int i = 0; i < panjang; i++) {
-        if (nama[i] >= '0' && nama[i] <= '9') {
+    for (char huruf : nama) {
+        if (huruf >= '0' && huruf <= '9') {
             cout << "Nama pelanggan tidak boleh mengandung angka.\n";
-            return false;
-        }
-        if (nama[i] == '|') {
-            cout << "Nama pelanggan tidak boleh mengandung karakter |.\n";
             return false;
         }
     }
     return true;
 }
 
-// Tambah pelanggan
-void inputPelanggan() {
-    if (jumlahPelanggan >= MAKS_PELANGGAN) {
+// Minta nama sampai valid
+string bacaNama(const string &pesan) {
+    string nama;
+    do {
+        nama = bacaTeks(pesan);
+    } while (!namaValid(nama));
+    return nama;
+}
+
+// Menu 1 : Tambah Data
+void tambahPelanggan() {
+    if (jumlahPelanggan >= MAKS) {
         cout << "Data pelanggan sudah penuh!\n";
         return;
     }
 
-    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    cout << "\n=== PENDAFTARAN PELANGGAN ===\n";
+    string nama = bacaNama("Nama pelanggan : ");
 
-    cout << "\n--- Pendaftaran Pelanggan ---\n";
+    Pelanggan *baru = ptrPelanggan + jumlahPelanggan;
+    baru->id   = "PLG" + pad(urutID, 2);
+    baru->nama = nama;
 
-    string nama;
-    do {
-        cout << "Nama         : ";
-        getline(cin, nama);
-        if (!cin) return;
-    } while (!namaValid(nama));
-
-    (ptrPelanggan + jumlahPelanggan)->id = buatIDPelanggan();
-    (ptrPelanggan + jumlahPelanggan)->nama = nama;
-
-    cout << "ID Pelanggan : " << (ptrPelanggan + jumlahPelanggan)->id << "\n";
+    urutID++;
     jumlahPelanggan++;
-    cout << "Pelanggan berhasil didaftarkan.\n";
+
+    cout << "\n--- BERHASIL TERDAFTAR ---\n";
+    cout << "ID pelanggan   : " << baru->id << "\n";
+    cout << "Nama           : " << baru->nama << "\n";
 }
 
+// Menu 2 (pilihan 1) : Tampilkan seluruh pelanggan
 void tampilPelanggan() {
     cout << "\n===== DATA PELANGGAN =====\n";
     cout << left << setw(12) << "ID" << "Nama\n";
-    cout << "------------------------------------------\n";
+    cout << "------------------------------------\n";
 
     if (jumlahPelanggan == 0) {
         cout << "Belum ada pelanggan yang terdaftar.\n";
         return;
     }
 
-    for (int i = 0; i < jumlahPelanggan; i++) {
-        cout << left << setw(12) << (ptrPelanggan + i)->id
-             << (ptrPelanggan + i)->nama << "\n";
+    for (Pelanggan *p = ptrPelanggan; p < ptrPelanggan + jumlahPelanggan; p++) {
+        cout << left << setw(12) << p->id << p->nama << "\n";
     }
     cout << "Total pelanggan: " << jumlahPelanggan << "\n";
 }
 
-// Cari by ID
-void cariPelangganID() {
-    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+// Menu 3 (pilihan 1) : Cari pelanggan berdasarkan ID atau nama
+void cariDataPelanggan() {
+    string kata = bacaTeks("Masukkan ID atau nama pelanggan: ");
+    int ditemukan = 0;
 
-    string id;
-    cout << "Masukkan ID pelanggan (contoh PLG01): ";
-    getline(cin, id);
+    if (!kata.empty()) {
+        for (Pelanggan *p = ptrPelanggan; p < ptrPelanggan + jumlahPelanggan; p++) {
+            bool cocokID   = (p->id == kata);
+            bool cocokNama = (p->nama.find(kata) != string::npos);
 
-    int idx = cariIndexPelanggan(id);
-    if (idx == -1) {
-        cout << "Pelanggan tidak ditemukan.\n";
-        return;
+            if (cocokID || cocokNama) {
+                cout << p->id << " | " << p->nama << "\n";
+                ditemukan++;
+            }
+        }
     }
 
-    cout << "\nPelanggan ditemukan.\n";
-    cout << "ID    : " << (ptrPelanggan + idx)->id << "\n";
-    cout << "Nama  : " << (ptrPelanggan + idx)->nama << "\n";
+    if (ditemukan == 0) cout << "Pelanggan tidak ditemukan.\n";
 }
 
-// Ubah nama
+// Menu 4 : Ubah Data (nama pelanggan)
 void ubahPelanggan() {
-    cin.ignore(numeric_limits<streamsize>::max(), '\n');
-
-    string id;
-    cout << "Masukkan ID pelanggan yang diubah: ";
-    getline(cin, id);
-
-    int idx = cariIndexPelanggan(id);
-    if (idx == -1) {
+    Pelanggan *p = cariPelanggan(bacaTeks("Masukkan ID pelanggan yang diubah: "));
+    if (p == nullptr) {
         cout << "Pelanggan tidak ditemukan.\n";
         return;
     }
 
-    cout << "Nama saat ini : " << (ptrPelanggan + idx)->nama << "\n";
-
-    string namaBaru;
-    do {
-        cout << "Nama baru     : ";
-        getline(cin, namaBaru);
-        if (!cin) return;
-    } while (!namaValid(namaBaru));
-
-    (ptrPelanggan + idx)->nama = namaBaru;
+    cout << "Nama saat ini : " << p->nama << "\n";
+    p->nama = bacaNama("Nama baru     : ");
     cout << "Data pelanggan berhasil diubah.\n";
 }
 
-// Hapus pelanggan
+// Menu 5 : Hapus Data (pelanggan)
 void hapusPelanggan() {
-    cin.ignore(numeric_limits<streamsize>::max(), '\n');
-
-    string id;
-    cout << "Masukkan ID pelanggan yang dihapus: ";
-    getline(cin, id);
-
-    int idx = cariIndexPelanggan(id);
-    if (idx == -1) {
+    Pelanggan *p = cariPelanggan(bacaTeks("Masukkan ID pelanggan yang dihapus: "));
+    if (p == nullptr) {
         cout << "Pelanggan tidak ditemukan.\n";
         return;
     }
 
-    // Tolak jika masih antre
-    if (punyaAntreanAktif(id)) {
-        cout << "Tidak bisa dihapus: pelanggan masih punya antrean aktif.\n";
-        return;
-    }
-
-    char yakin;
-    cout << "Hapus " << (ptrPelanggan + idx)->nama << "? (y/n): ";
-    cin >> yakin;
-    if (yakin != 'y' && yakin != 'Y') {
+    string yakin = bacaTeks("Hapus " + p->nama + "? (y/n): ");
+    if (yakin != "y" && yakin != "Y") {
         cout << "Penghapusan dibatalkan.\n";
         return;
     }
 
-    // Geser data ke kiri
-    for (int i = idx; i < jumlahPelanggan - 1; i++) {
-        *(ptrPelanggan + i) = *(ptrPelanggan + i + 1);
+    // Geser data di kanannya satu langkah ke kiri
+    Pelanggan *akhir = ptrPelanggan + jumlahPelanggan - 1;
+    for (; p < akhir; p++) {
+        *p = *(p + 1);
     }
     jumlahPelanggan--;
     cout << "Pelanggan berhasil dihapus.\n";
 }
 
-// MAHASISWA 2
-struct Antrian {
-    int nomor;
-    string idPelanggan;
-    string status;
-};
-
-Antrian daftarAntrean[MAKS_ANTREAN];
-Antrian *ptrAntrean = daftarAntrean;
-int jumlahAntrean = 0;
-
-// Cari indeks antrean
-int cariIndexAntrean(int nomor) {
-    for (int i = 0; i < jumlahAntrean; i++) {
-        if ((ptrAntrean + i)->nomor == nomor) {
-            return i;
-        }
+Antrian *cariAntrean(int nomor) {
+    for (Antrian *a = ptrAntrean; a < ptrAntrean + jumlahAntrean; a++) {
+        if (a->nomor == nomor) return a;
     }
-    return -1;
+    return nullptr;
 }
 
-// Cek antrean aktif
-bool punyaAntreanAktif(const string &id) {
-    for (int i = 0; i < jumlahAntrean; i++) {
-        if ((ptrAntrean + i)->idPelanggan == id &&
-            (ptrAntrean + i)->status != SELESAI) {
-            return true;
-        }
-    }
-    return false;
-}
-
+// Menu 6 (pilihan 1) : Tambah antrean
 void tambahAntrean() {
-    if (jumlahAntrean >= MAKS_ANTREAN) {
+    if (jumlahAntrean >= MAKS) {
         cout << "Data antrean sudah penuh!\n";
         return;
     }
 
-    if (jumlahPelanggan == 0) {
-        cout << "Belum ada pelanggan yang terdaftar.\n";
-        return;
-    }
-
-    cin.ignore(numeric_limits<streamsize>::max(), '\n');
-
-    string id;
-    cout << "\nMasukkan ID pelanggan (contoh PLG01): ";
-    getline(cin, id);
-
-    if (cariIndexPelanggan(id) == -1) {
+    Pelanggan *p = cariPelanggan(bacaTeks("\nMasukkan ID pelanggan (contoh PLG01): "));
+    if (p == nullptr) {
         cout << "ID pelanggan tidak ditemukan.\n";
         return;
     }
 
-    // Cegah antre ganda
-    if (punyaAntreanAktif(id)) {
-        cout << "Pelanggan tersebut masih punya antrean aktif.\n";
-        return;
-    }
+    Antrian *baru = ptrAntrean + jumlahAntrean;
+    baru->nomor       = nomorBerikutnya;
+    baru->idPelanggan = p->id;
+    baru->status      = MENUNGGU;
 
-    (ptrAntrean + jumlahAntrean)->nomor = buatNomorAntrean();
-    (ptrAntrean + jumlahAntrean)->idPelanggan = id;
-    (ptrAntrean + jumlahAntrean)->status = MENUNGGU;
-
-    cout << "Nomor antrean untuk " << cariNamaPelanggan(id) << ": "
-         << formatNomor((ptrAntrean + jumlahAntrean)->nomor) << "\n";
-
+    nomorBerikutnya++;
     jumlahAntrean++;
+
+    cout << "Nomor antrean untuk " << p->nama << " : " << formatNomor(baru->nomor) << "\n";
 }
 
 void panggilAntrean() {
-    // Satu loket saja
-    for (int i = 0; i < jumlahAntrean; i++) {
-        if ((ptrAntrean + i)->status == DILAYANI) {
-            cout << "Antrean " << formatNomor((ptrAntrean + i)->nomor)
-                 << " masih dilayani. Selesaikan dulu sebelum memanggil berikutnya.\n";
+    for (Antrian *a = ptrAntrean; a < ptrAntrean + jumlahAntrean; a++) {
+        if (a->status == MENUNGGU) {
+            a->status = DILAYANI;
+
+            cout << "\n[SEDANG DILAYANI]\n";
+            cout << "   Nomor : " << formatNomor(a->nomor) << "\n";
+            cout << "   ID    : " << a->idPelanggan << "\n";
+            cout << "   Nama  : " << namaDari(a->idPelanggan) << "\n";
             return;
         }
     }
-
-    for (int i = 0; i < jumlahAntrean; i++) {
-        if ((ptrAntrean + i)->status == MENUNGGU) {
-            (ptrAntrean + i)->status = DILAYANI;
-
-            cout << "\nMemanggil antrean nomor "
-                 << formatNomor((ptrAntrean + i)->nomor) << "\n";
-            cout << "ID Pelanggan : " << (ptrAntrean + i)->idPelanggan << "\n";
-            cout << "Nama         : "
-                 << cariNamaPelanggan((ptrAntrean + i)->idPelanggan) << "\n";
-
-            catatLog((ptrAntrean + i)->nomor, (ptrAntrean + i)->idPelanggan,
-                     (ptrAntrean + i)->status);
-            return;
-        }
-    }
-
     cout << "Tidak ada antrean yang menunggu.\n";
 }
 
 void selesaiLayanan() {
-    int nomor;
-    cout << "Masukkan nomor antrean yang selesai (angka, contoh 3 untuk A003): ";
-
-    if (!(cin >> nomor)) {
-        cin.clear();
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    int nomor = bacaAngka("Masukkan nomor antrean yang selesai (angka, contoh 3 untuk A003): ");
+    if (nomor == -1) {
         cout << "Nomor antrean harus berupa angka.\n";
         return;
     }
 
-    for (int i = 0; i < jumlahAntrean; i++) {
-        if ((ptrAntrean + i)->nomor == nomor &&
-            (ptrAntrean + i)->status == DILAYANI) {
-            (ptrAntrean + i)->status = SELESAI;
-            cout << "Antrean " << formatNomor(nomor) << " selesai dilayani.\n";
-
-            catatLog((ptrAntrean + i)->nomor, (ptrAntrean + i)->idPelanggan,
-                     (ptrAntrean + i)->status);
-            return;
-        }
+    Antrian *a = cariAntrean(nomor);
+    if (a == nullptr || a->status != DILAYANI) {
+        cout << "Antrean tidak ditemukan atau belum dilayani.\n";
+        return;
     }
 
-    cout << "Antrean tidak ditemukan atau belum dilayani.\n";
+    a->status = SELESAI;
+    cout << "Antrean " << formatNomor(nomor) << " selesai dilayani.\n";
 }
 
-// MAHASISWA 3
-void simpanKeFile() {
-    ofstream file(FILE_RIWAYAT);
-
+void simpanPelanggan() {
+    ofstream file(FILE_PELANGGAN);
     if (!file.is_open()) {
-        cout << "File gagal dibuka.\n";
+        cout << "File " << FILE_PELANGGAN << " gagal dibuka.\n";
         return;
     }
 
-    // Pelanggan
-    file << "Jumlah Pelanggan|" << jumlahPelanggan << "\n";
-    file << "ID Berikutnya|" << urutID << "\n";
-    file << "ID|Nama\n";
-    for (int i = 0; i < jumlahPelanggan; i++) {
-        file << (ptrPelanggan + i)->id << "|"
-             << (ptrPelanggan + i)->nama << "\n";
+    file << jumlahPelanggan << " " << urutID << "\n";
+    for (Pelanggan *p = ptrPelanggan; p < ptrPelanggan + jumlahPelanggan; p++) {
+        file << p->id << " " << p->nama << "\n";
     }
-
-    file << "\n";
-
-    // Antrean
-    file << "Jumlah Antrean|" << jumlahAntrean << "\n";
-    file << "Nomor Berikutnya|" << nomorAntreanBerikutnya << "\n";
-    file << "Nomor|ID Pelanggan|Status\n";
-    for (int i = 0; i < jumlahAntrean; i++) {
-        file << (ptrAntrean + i)->nomor << "|"
-             << (ptrAntrean + i)->idPelanggan << "|"
-             << (ptrAntrean + i)->status << "\n";
-    }
-
     file.close();
-    cout << "Data pelanggan dan riwayat antrean berhasil disimpan.\n";
+    cout << "Data pelanggan disimpan ke " << FILE_PELANGGAN << ".\n";
 }
 
-void bacaDariFile() {
-    ifstream file(FILE_RIWAYAT);
-
+void simpanAntrean() {
+    fstream file(FILE_ANTREAN, ios::out);
     if (!file.is_open()) {
-        cout << "File riwayat belum tersedia.\n";
+        cout << "File " << FILE_ANTREAN << " gagal dibuka.\n";
         return;
     }
 
-    string label;
-    int jp, uid, ja, nb;
-
-    // Bagian pelanggan
-    getline(file, label, '|');
-    if (label != "Jumlah Pelanggan") {
-        cout << "Format file riwayat tidak valid.\n";
-        return;
+    file << jumlahAntrean << " " << nomorBerikutnya << "\n";
+    for (Antrian *a = ptrAntrean; a < ptrAntrean + jumlahAntrean; a++) {
+        file << a->nomor << " " << a->idPelanggan << " " << a->status << "\n";
     }
-    file >> jp;
-    file.ignore(numeric_limits<streamsize>::max(), '\n');
-
-    getline(file, label, '|');
-    file >> uid;
-    file.ignore(numeric_limits<streamsize>::max(), '\n');
-
-    file.ignore(numeric_limits<streamsize>::max(), '\n');   // baris judul
-
-    if (!file || jp < 0 || jp > MAKS_PELANGGAN || uid < 1) {
-        cout << "Format file riwayat tidak valid.\n";
-        return;
-    }
-
-    Pelanggan tmpP[MAKS_PELANGGAN];
-    for (int i = 0; i < jp; i++) {
-        getline(file, tmpP[i].id, '|');
-        getline(file, tmpP[i].nama);
-    }
-
-    file.ignore(numeric_limits<streamsize>::max(), '\n');   // baris kosong
-
-    // Bagian antrean
-    getline(file, label, '|');
-    if (label != "Jumlah Antrean") {
-        cout << "Format file riwayat tidak valid.\n";
-        return;
-    }
-    file >> ja;
-    file.ignore(numeric_limits<streamsize>::max(), '\n');
-
-    getline(file, label, '|');
-    file >> nb;
-    file.ignore(numeric_limits<streamsize>::max(), '\n');
-
-    file.ignore(numeric_limits<streamsize>::max(), '\n');   // baris judul
-
-    if (!file || ja < 0 || ja > MAKS_ANTREAN || nb < 1) {
-        cout << "Format file riwayat tidak valid.\n";
-        return;
-    }
-
-    Antrian tmpA[MAKS_ANTREAN];
-    for (int i = 0; i < ja; i++) {
-        file >> tmpA[i].nomor;
-        file.ignore(1);   // lewati tanda |
-        getline(file, tmpA[i].idPelanggan, '|');
-        getline(file, tmpA[i].status);
-
-        if (tmpA[i].status != MENUNGGU && tmpA[i].status != DILAYANI &&
-            tmpA[i].status != SELESAI) {
-            cout << "Format file riwayat tidak valid (status salah).\n";
-            return;
-        }
-    }
-
-    if (!file) {
-        cout << "Format file riwayat tidak valid.\n";
-        return;
-    }
-
-    // Pindahkan ke program
-    jumlahPelanggan = jp;
-    urutID = uid;
-    for (int i = 0; i < jp; i++) *(ptrPelanggan + i) = tmpP[i];
-
-    jumlahAntrean = ja;
-    nomorAntreanBerikutnya = nb;
-    for (int i = 0; i < ja; i++) *(ptrAntrean + i) = tmpA[i];
-
     file.close();
-    cout << "Data berhasil dibaca dari file ("
-         << jumlahPelanggan << " pelanggan, "
-         << jumlahAntrean << " antrean).\n";
+    cout << "Data antrean disimpan ke " << FILE_ANTREAN << ".\n";
 }
 
-// Catat log (fstream)
-void catatLog(int nomor, const string &idPelanggan, const string &status) {
-    fstream log(FILE_LOG.c_str(), ios::out | ios::app);
+void simpanData() {
+    simpanPelanggan();
+    simpanAntrean();
+}
 
-    if (!log.is_open()) {
-        cout << "(Log layanan gagal dibuka.)\n";
+void bacaPelanggan() {
+    ifstream file(FILE_PELANGGAN);
+    if (!file.is_open()) {
+        cout << "File " << FILE_PELANGGAN << " belum tersedia.\n";
         return;
     }
 
-    log << formatNomor(nomor) << " | " << idPelanggan << " | "
-        << cariNamaPelanggan(idPelanggan) << " | " << status << "\n";
-    log.close();
+    Pelanggan sementara[MAKS];          
+    int jumlah = 0, urut = 0;
+
+    file >> jumlah >> urut;
+    bool valid = file && jumlah >= 0 && jumlah <= MAKS && urut >= 1;
+
+    for (int i = 0; valid && i < jumlah; i++) {
+        file >> sementara[i].id;
+        getline(file, sementara[i].nama); 
+        if (!sementara[i].nama.empty()) sementara[i].nama.erase(0, 1);
+        valid = bool(file);
+    }
+
+    if (!valid) {
+        cout << "Format " << FILE_PELANGGAN << " tidak valid.\n";
+        return;
+    }
+
+    jumlahPelanggan = jumlah;
+    urutID = urut;
+    for (int i = 0; i < jumlah; i++) *(ptrPelanggan + i) = sementara[i];
+    file.close();
+    cout << "Data pelanggan dibaca: " << jumlah << " pelanggan.\n";
 }
 
-// Tampil antrean (semua = true termasuk yang selesai)
+// antrean.txt 
+void bacaAntrean() {
+    fstream file(FILE_ANTREAN, ios::in);
+    if (!file.is_open()) {
+        cout << "File " << FILE_ANTREAN << " belum tersedia.\n";
+        return;
+    }
+
+    Antrian sementara[MAKS];
+    int jumlah = 0, berikutnya = 0;
+
+    file >> jumlah >> berikutnya;
+    bool valid = file && jumlah >= 0 && jumlah <= MAKS && berikutnya >= 1;
+
+    for (int i = 0; valid && i < jumlah; i++) {
+        file >> sementara[i].nomor >> sementara[i].idPelanggan;
+        getline(file, sementara[i].status); // sisa baris = status (ada spasi di depan)
+        if (!sementara[i].status.empty()) sementara[i].status.erase(0, 1);
+
+        valid = file && (sementara[i].status == MENUNGGU ||
+                         sementara[i].status == DILAYANI ||
+                         sementara[i].status == SELESAI);
+    }
+
+    if (!valid) {
+        cout << "Format " << FILE_ANTREAN << " tidak valid.\n";
+        return;
+    }
+
+    jumlahAntrean = jumlah;
+    nomorBerikutnya = berikutnya;
+    for (int i = 0; i < jumlah; i++) *(ptrAntrean + i) = sementara[i];
+    file.close();
+    cout << "Data antrean dibaca: " << jumlah << " antrean.\n";
+}
+
+// Menu 8 : Baca Data
+void bacaData() {
+    bacaPelanggan();
+    bacaAntrean();
+}
+
 void tampilAntrean(bool semua) {
-    cout << (semua ? "\n===== SELURUH ANTREAN =====\n" : "\n===== ANTREAN AKTIF =====\n");
-    cout << left
-         << setw(10) << "Nomor"
-         << setw(12) << "ID"
-         << setw(20) << "Nama"
-         << "Status\n";
+    cout << (semua ? "\n===== SELURUH ANTREAN =====\n"
+                   : "\n===== ANTREAN AKTIF =====\n");
+    cout << left << setw(10) << "Nomor" << setw(12) << "ID"
+         << setw(20) << "Nama" << "Status\n";
     cout << "------------------------------------------------------\n";
 
     int jumlah = 0;
-
-    for (int i = 0; i < jumlahAntrean; i++) {
-        if (semua || (ptrAntrean + i)->status != SELESAI) {
-            cout << left
-                 << setw(10) << formatNomor((ptrAntrean + i)->nomor)
-                 << setw(12) << (ptrAntrean + i)->idPelanggan
-                 << setw(20) << cariNamaPelanggan((ptrAntrean + i)->idPelanggan)
-                 << (ptrAntrean + i)->status << "\n";
+    for (Antrian *a = ptrAntrean; a < ptrAntrean + jumlahAntrean; a++) {
+        if (semua || a->status != SELESAI) {
+            cout << left << setw(10) << formatNomor(a->nomor)
+                 << setw(12) << a->idPelanggan
+                 << setw(20) << namaDari(a->idPelanggan)
+                 << a->status << "\n";
             jumlah++;
         }
     }
 
-    if (jumlah == 0) {
-        cout << "Tidak ada antrean.\n";
-    }
+    if (jumlah == 0) cout << "Tidak ada antrean.\n";
 }
 
+// Menu 3 (pilihan 2) : Cari antrean berdasarkan nomor
 void cariRiwayat() {
-    int nomor;
-    cout << "Masukkan nomor antrean yang dicari (angka, contoh 3 untuk A003): ";
-
-    if (!(cin >> nomor)) {
-        cin.clear();
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    int nomor = bacaAngka("Masukkan nomor antrean yang dicari (angka, contoh 3 untuk A003): ");
+    if (nomor == -1) {
         cout << "Nomor antrean harus berupa angka.\n";
         return;
     }
 
-    int idx = cariIndexAntrean(nomor);
-    if (idx == -1) {
+    Antrian *a = cariAntrean(nomor);
+    if (a == nullptr) {
         cout << "Riwayat antrean tidak ditemukan.\n";
         return;
     }
 
     cout << "\nRiwayat antrean ditemukan.\n";
-    cout << "Nomor antrean : " << formatNomor((ptrAntrean + idx)->nomor) << "\n";
-    cout << "ID pelanggan  : " << (ptrAntrean + idx)->idPelanggan << "\n";
-    cout << "Nama          : "
-         << cariNamaPelanggan((ptrAntrean + idx)->idPelanggan) << "\n";
-    cout << "Status        : " << (ptrAntrean + idx)->status << "\n";
+    cout << "Nomor antrean : " << formatNomor(a->nomor) << "\n";
+    cout << "ID pelanggan  : " << a->idPelanggan << "\n";
+    cout << "Nama          : " << namaDari(a->idPelanggan) << "\n";
+    cout << "Status        : " << a->status << "\n";
 }
 
-// Laporan
+// Menu 9 : Laporan
 void laporan() {
-    int menunggu = 0;
-    int dilayani = 0;
-    int selesai = 0;
+    int menunggu = 0, dilayani = 0, selesai = 0;
 
-    for (int i = 0; i < jumlahAntrean; i++) {
-        if ((ptrAntrean + i)->status == MENUNGGU) {
-            menunggu++;
-        } else if ((ptrAntrean + i)->status == DILAYANI) {
-            dilayani++;
-        } else {
-            selesai++;
-        }
+    for (Antrian *a = ptrAntrean; a < ptrAntrean + jumlahAntrean; a++) {
+        if (a->status == MENUNGGU)      menunggu++;
+        else if (a->status == DILAYANI) dilayani++;
+        else                            selesai++;
     }
 
-    cout << "\n========== LAPORAN ANTREAN ==========\n";
+    cout << "\n=============== LAPORAN ANTREAN ===============\n";
     cout << "Jumlah pelanggan terdaftar    : " << jumlahPelanggan << "\n";
     cout << "Jumlah seluruh antrean        : " << jumlahAntrean << "\n";
     cout << "Menunggu                      : " << menunggu << "\n";
@@ -569,59 +429,59 @@ void laporan() {
     cout << "Pelanggan yang telah dilayani : " << selesai << "\n";
 
     cout << "\nDaftar pelanggan yang telah dilayani:\n";
-    int no = 1;
-    for (int i = 0; i < jumlahAntrean; i++) {
-        if ((ptrAntrean + i)->status == SELESAI) {
-            cout << no << ". " << formatNomor((ptrAntrean + i)->nomor) << " - "
-                 << cariNamaPelanggan((ptrAntrean + i)->idPelanggan) << "\n";
+    int no = 0;
+    for (Antrian *a = ptrAntrean; a < ptrAntrean + jumlahAntrean; a++) {
+        if (a->status == SELESAI) {
             no++;
+            cout << no << ". " << formatNomor(a->nomor)
+                 << " - " << namaDari(a->idPelanggan) << "\n";
         }
     }
-    if (no == 1) {
-        cout << "(belum ada)\n";
-    }
+    if (no == 0) cout << "(belum ada)\n";
 }
 
-// MENU
+
 void menuTampil() {
-    cout << "\n--- Tampilkan Data ---\n";
+    cout << "\n--- TAMPILKAN DATA ---\n";
     cout << "1. Data pelanggan\n";
     cout << "2. Seluruh data antrean\n";
     cout << "3. Antrean aktif\n";
     cout << "0. Kembali\n";
 
-    switch (bacaPilihan()) {
-        case 1: tampilPelanggan(); break;
-        case 2: tampilAntrean(true); break;
+    switch (bacaAngka("Pilihan: ")) {
+        case 1: tampilPelanggan();    break;
+        case 2: tampilAntrean(true);  break;
         case 3: tampilAntrean(false); break;
         case 0: break;
         default: cout << "Pilihan tidak valid.\n";
     }
 }
 
+// Submenu Menu 3
 void menuCari() {
-    cout << "\n--- Cari Data ---\n";
-    cout << "1. Pelanggan berdasarkan ID\n";
+    cout << "\n--- CARI DATA ---\n";
+    cout << "1. Pelanggan berdasarkan ID atau nama\n";
     cout << "2. Antrean berdasarkan nomor\n";
     cout << "0. Kembali\n";
 
-    switch (bacaPilihan()) {
-        case 1: cariPelangganID(); break;
-        case 2: cariRiwayat(); break;
+    switch (bacaAngka("Pilihan: ")) {
+        case 1: cariDataPelanggan(); break;
+        case 2: cariRiwayat();       break;
         case 0: break;
         default: cout << "Pilihan tidak valid.\n";
     }
 }
 
+// Submenu Menu 6
 void menuTransaksi() {
-    cout << "\n--- Proses Transaksi Antrean ---\n";
+    cout << "\n--- PROSES TRANSAKSI ANTREAN ---\n";
     cout << "1. Tambah antrean\n";
     cout << "2. Panggil antrean berikutnya\n";
     cout << "3. Selesaikan pelayanan\n";
     cout << "0. Kembali\n";
 
-    switch (bacaPilihan()) {
-        case 1: tambahAntrean(); break;
+    switch (bacaAngka("Pilihan: ")) {
+        case 1: tambahAntrean();  break;
         case 2: panggilAntrean(); break;
         case 3: selesaiLayanan(); break;
         case 0: break;
@@ -629,14 +489,16 @@ void menuTransaksi() {
     }
 }
 
-void menuUtama() {
-    cout << "\n===== SISTEM SIMULASI ANTRIAN =====\n";
-    cout << "1. Tambah Data (daftar pelanggan baru)\n";
+void tampilMenuUtama() {
+    cout << "\n=============================================\n";
+    cout << "         SISTEM ANTREAN PELAYANAN\n";
+    cout << "=============================================\n";
+    cout << "1. Tambah Data\n";
     cout << "2. Tampilkan Data\n";
     cout << "3. Cari Data\n";
     cout << "4. Ubah Data\n";
     cout << "5. Hapus Data\n";
-    cout << "6. Proses Transaksi (tambah / panggil / selesai)\n";
+    cout << "6. Proses Transaksi\n";
     cout << "7. Simpan Data\n";
     cout << "8. Baca Data\n";
     cout << "9. Laporan\n";
@@ -646,31 +508,23 @@ void menuUtama() {
 int main() {
     int pilihan;
 
-    // Baca data awal
-    bacaDariFile();
-
     do {
-        menuUtama();
-        pilihan = bacaPilihan();
+        tampilMenuUtama();
+        pilihan = bacaAngka("Pilihan: ");
 
         switch (pilihan) {
-            case 1: inputPelanggan(); break;
-            case 2: menuTampil(); break;
-            case 3: menuCari(); break;
-            case 4: ubahPelanggan(); break;
-            case 5: hapusPelanggan(); break;
-            case 6: menuTransaksi(); break;
-            case 7: simpanKeFile(); break;
-            case 8: bacaDariFile(); break;
-            case 9: laporan(); break;
-            case 0:
-                simpanKeFile();   // auto simpan
-                cout << "Program selesai.\n";
-                break;
-            default:
-                cout << "Pilihan tidak valid.\n";
+            case 1: tambahPelanggan();  break;
+            case 2: menuTampil();       break;
+            case 3: menuCari();         break;
+            case 4: ubahPelanggan();    break;
+            case 5: hapusPelanggan();   break;
+            case 6: menuTransaksi();    break;
+            case 7: simpanData();       break;
+            case 8: bacaData();         break;
+            case 9: laporan();          break;
+            case 0: cout << "\nTerima kasih telah menggunakan layanan kami!\n"; break;
+            default: cout << "Pilihan tidak valid.\n";
         }
-
     } while (pilihan != 0);
 
     return 0;
