@@ -5,7 +5,7 @@
 #include <cstdlib>
 using namespace std;
 
-const int MAKS = 100;                       
+const int MAKS = 100;
 
 const string FILE_PELANGGAN = "pelanggan.txt";
 const string FILE_ANTREAN   = "antrean.txt";
@@ -16,15 +16,15 @@ const string SELESAI  = "Selesai";
 
 // [Mhs 1] Struct data pelanggan (ID dan nama)
 struct Pelanggan {
-    string id;                              
+    string id;
     string nama;
 };
 
 // [Mhs 2] Struct data antrean (nomor, ID pelanggan, status), terhubung ke Pelanggan lewat idPelanggan
 struct Antrian {
-    int    nomor;                        
-    string idPelanggan;                     
-    string status;                          
+    int    nomor;
+    string idPelanggan;
+    string status;
 };
 
 // [Mhs 1 & 2] Array penyimpan data dan pointer yang menunjuk ke elemen pertamanya
@@ -39,7 +39,6 @@ int jumlahPelanggan = 0;
 int jumlahAntrean   = 0;
 int urutID          = 1;                    // untuk membuat ID PLG01, PLG02, ...
 int nomorBerikutnya = 1;                    // untuk membuat nomor A001, A002, ...
-
 
 // ============================================================
 //  FUNGSI BANTU (dipakai bersama)
@@ -61,7 +60,7 @@ string formatNomor(int nomor) {
 string bacaTeks(const string &pesan) {
     string teks;
     cout << pesan;
-    if (!getline(cin, teks)) exit(0);    
+    if (!getline(cin, teks)) exit(0);
     return teks;
 }
 
@@ -98,11 +97,9 @@ bool namaValid(const string &nama) {
         cout << "Nama pelanggan minimal 3 karakter.\n";
         return false;
     }
-    for (char huruf : nama) {
-        if (huruf >= '0' && huruf <= '9') {
-            cout << "Nama pelanggan tidak boleh mengandung angka.\n";
-            return false;
-        }
+    if (nama.find_first_of("0123456789") != string::npos) {
+        cout << "Nama pelanggan tidak boleh mengandung angka.\n";
+        return false;
     }
     return true;
 }
@@ -160,15 +157,11 @@ void cariDataPelanggan() {
     string kata = bacaTeks("Masukkan ID atau nama pelanggan: ");
     int ditemukan = 0;
 
-    if (!kata.empty()) {
-        for (Pelanggan *p = ptrPelanggan; p < ptrPelanggan + jumlahPelanggan; p++) {
-            bool cocokID   = (p->id == kata);
-            bool cocokNama = (p->nama.find(kata) != string::npos);
-
-            if (cocokID || cocokNama) {
-                cout << p->id << " | " << p->nama << "\n";
-                ditemukan++;
-            }
+    for (Pelanggan *p = ptrPelanggan; p < ptrPelanggan + jumlahPelanggan; p++) {
+        // cocok jika ID sama persis, atau nama mengandung kata yang dicari
+        if (!kata.empty() && (p->id == kata || p->nama.find(kata) != string::npos)) {
+            cout << p->id << " | " << p->nama << "\n";
+            ditemukan++;
         }
     }
 
@@ -203,8 +196,7 @@ void hapusPelanggan() {
     }
 
     // Geser data di kanannya satu langkah ke kiri
-    Pelanggan *akhir = ptrPelanggan + jumlahPelanggan - 1;
-    for (; p < akhir; p++) {
+    for (; p < ptrPelanggan + jumlahPelanggan - 1; p++) {
         *p = *(p + 1);
     }
     jumlahPelanggan--;
@@ -323,7 +315,7 @@ void simpanData() {
     simpanAntrean();
 }
 
-// [Mhs 3] Membaca data pelanggan dari pelanggan.txt (ifstream), divalidasi dulu sebelum dipakai
+// [Mhs 3] Membaca data pelanggan dari pelanggan.txt (ifstream)
 void bacaPelanggan() {
     ifstream file(FILE_PELANGGAN);
     if (!file.is_open()) {
@@ -331,32 +323,27 @@ void bacaPelanggan() {
         return;
     }
 
-    Pelanggan sementara[MAKS];          
     int jumlah = 0, urut = 0;
-
     file >> jumlah >> urut;
-    bool valid = file && jumlah >= 0 && jumlah <= MAKS && urut >= 1;
-
-    for (int i = 0; valid && i < jumlah; i++) {
-        file >> sementara[i].id;
-        getline(file, sementara[i].nama); 
-        if (!sementara[i].nama.empty()) sementara[i].nama.erase(0, 1);
-        valid = bool(file);
-    }
-
-    if (!valid) {
+    if (!file || jumlah < 0 || jumlah > MAKS) {
         cout << "Format " << FILE_PELANGGAN << " tidak valid.\n";
         return;
     }
 
+    for (int i = 0; i < jumlah; i++) {
+        Pelanggan *p = ptrPelanggan + i;
+        file >> p->id;
+        getline(file, p->nama);
+        p->nama.erase(0, 1);          // buang spasi pemisah di depan nama
+    }
+
     jumlahPelanggan = jumlah;
     urutID = urut;
-    for (int i = 0; i < jumlah; i++) *(ptrPelanggan + i) = sementara[i];
     file.close();
     cout << "Data pelanggan dibaca: " << jumlah << " pelanggan.\n";
 }
 
-// [Mhs 3] Membaca data antrean dari antrean.txt (fstream mode in), divalidasi dulu sebelum dipakai
+// [Mhs 3] Membaca data antrean dari antrean.txt (fstream mode in)
 void bacaAntrean() {
     fstream file(FILE_ANTREAN, ios::in);
     if (!file.is_open()) {
@@ -364,30 +351,22 @@ void bacaAntrean() {
         return;
     }
 
-    Antrian sementara[MAKS];
     int jumlah = 0, berikutnya = 0;
-
     file >> jumlah >> berikutnya;
-    bool valid = file && jumlah >= 0 && jumlah <= MAKS && berikutnya >= 1;
-
-    for (int i = 0; valid && i < jumlah; i++) {
-        file >> sementara[i].nomor >> sementara[i].idPelanggan;
-        getline(file, sementara[i].status); // sisa baris = status (ada spasi di depan)
-        if (!sementara[i].status.empty()) sementara[i].status.erase(0, 1);
-
-        valid = file && (sementara[i].status == MENUNGGU ||
-                         sementara[i].status == DILAYANI ||
-                         sementara[i].status == SELESAI);
-    }
-
-    if (!valid) {
+    if (!file || jumlah < 0 || jumlah > MAKS) {
         cout << "Format " << FILE_ANTREAN << " tidak valid.\n";
         return;
     }
 
+    for (int i = 0; i < jumlah; i++) {
+        Antrian *a = ptrAntrean + i;
+        file >> a->nomor >> a->idPelanggan;
+        getline(file, a->status);
+        a->status.erase(0, 1);        // buang spasi pemisah di depan status
+    }
+
     jumlahAntrean = jumlah;
     nomorBerikutnya = berikutnya;
-    for (int i = 0; i < jumlah; i++) *(ptrAntrean + i) = sementara[i];
     file.close();
     cout << "Data antrean dibaca: " << jumlah << " antrean.\n";
 }
@@ -543,6 +522,9 @@ void tampilMenuUtama() {
 // [Bersama] Program utama: mengulang menu dan memanggil fungsi sesuai pilihan sampai memilih 0
 int main() {
     int pilihan;
+
+    // Auto baca data
+    bacaData();
 
     do {
         tampilMenuUtama();
