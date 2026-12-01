@@ -14,41 +14,50 @@ const string MENUNGGU = "Menunggu";
 const string DILAYANI = "Sedang Dilayani";
 const string SELESAI  = "Selesai";
 
+// [Mhs 1] Struct data pelanggan (ID dan nama)
 struct Pelanggan {
     string id;                              
     string nama;
 };
 
+// [Mhs 2] Struct data antrean (nomor, ID pelanggan, status), terhubung ke Pelanggan lewat idPelanggan
 struct Antrian {
     int    nomor;                        
     string idPelanggan;                     
     string status;                          
 };
 
+// [Mhs 1 & 2] Array penyimpan data dan pointer yang menunjuk ke elemen pertamanya
 Pelanggan daftarPelanggan[MAKS];
 Antrian   daftarAntrean[MAKS];
 
 Pelanggan *ptrPelanggan = daftarPelanggan;  // pointer ke elemen pertama array
 Antrian   *ptrAntrean   = daftarAntrean;
 
+// [Mhs 1 & 2] Penghitung jumlah data dan nomor otomatis berikutnya
 int jumlahPelanggan = 0;
 int jumlahAntrean   = 0;
 int urutID          = 1;                    // untuk membuat ID PLG01, PLG02, ...
 int nomorBerikutnya = 1;                    // untuk membuat nomor A001, A002, ...
 
 
+// ============================================================
+//  FUNGSI BANTU (dipakai bersama)
+// ============================================================
+
+// [Bersama] Menambah angka nol di depan angka, contoh pad(3,3) -> "003"
 string pad(int angka, int lebar) {
     string s = to_string(angka);
     while ((int)s.size() < lebar) s = "0" + s;
     return s;
 }
 
-// Nomor antrean ditampilkan dengan format A001
+// [Bersama] Mengubah nomor antrean menjadi format A001
 string formatNomor(int nomor) {
     return "A" + pad(nomor, 3);
 }
 
-// Baca satu baris teks dari keyboard
+// [Bersama] Membaca satu baris teks dari keyboard
 string bacaTeks(const string &pesan) {
     string teks;
     cout << pesan;
@@ -56,7 +65,7 @@ string bacaTeks(const string &pesan) {
     return teks;
 }
 
-// Baca angka dari keyboard. Hasil -1 jika inputnya bukan angka
+// [Bersama] Membaca angka dari keyboard, hasil -1 jika inputnya bukan angka
 int bacaAngka(const string &pesan) {
     string teks = bacaTeks(pesan);
     if (teks.empty() || teks.size() > 6) return -1;
@@ -64,6 +73,11 @@ int bacaAngka(const string &pesan) {
     return stoi(teks);
 }
 
+// ============================================================
+//  BAGIAN MAHASISWA 1 : DATA PELANGGAN DAN PENDAFTARAN
+// ============================================================
+
+// [Mhs 1] Mencari pelanggan berdasarkan ID, hasilnya pointer (nullptr jika tidak ada)
 Pelanggan *cariPelanggan(const string &id) {
     for (Pelanggan *p = ptrPelanggan; p < ptrPelanggan + jumlahPelanggan; p++) {
         if (p->id == id) return p;
@@ -71,14 +85,14 @@ Pelanggan *cariPelanggan(const string &id) {
     return nullptr;
 }
 
-// Ambil nama dari ID pelanggan 
+// [Mhs 1] Mengambil nama pelanggan dari ID (dipakai untuk menampilkan antrean)
 string namaDari(const string &id) {
     Pelanggan *p = cariPelanggan(id);
     if (p == nullptr) return "(dihapus)";
     return p->nama;
 }
 
-// Validasi nama
+// [Mhs 1] Memeriksa nama: minimal 3 karakter dan tidak boleh ada angka
 bool namaValid(const string &nama) {
     if (nama.length() < 3) {
         cout << "Nama pelanggan minimal 3 karakter.\n";
@@ -93,7 +107,7 @@ bool namaValid(const string &nama) {
     return true;
 }
 
-// Minta nama sampai valid
+// [Mhs 1] Meminta input nama berulang sampai nama valid
 string bacaNama(const string &pesan) {
     string nama;
     do {
@@ -102,7 +116,7 @@ string bacaNama(const string &pesan) {
     return nama;
 }
 
-// Menu 1 : Tambah Data
+// [Mhs 1] Menu 1 Tambah Data: mendaftarkan pelanggan baru dan membuat ID otomatis
 void tambahPelanggan() {
     if (jumlahPelanggan >= MAKS) {
         cout << "Data pelanggan sudah penuh!\n";
@@ -124,7 +138,7 @@ void tambahPelanggan() {
     cout << "Nama           : " << baru->nama << "\n";
 }
 
-// Menu 2 (pilihan 1) : Tampilkan seluruh pelanggan
+// [Mhs 1] Menu 2 pilihan 1: menampilkan seluruh data pelanggan
 void tampilPelanggan() {
     cout << "\n===== DATA PELANGGAN =====\n";
     cout << left << setw(12) << "ID" << "Nama\n";
@@ -141,7 +155,7 @@ void tampilPelanggan() {
     cout << "Total pelanggan: " << jumlahPelanggan << "\n";
 }
 
-// Menu 3 (pilihan 1) : Cari pelanggan berdasarkan ID atau nama
+// [Mhs 1] Menu 3 pilihan 1: mencari pelanggan berdasarkan ID atau nama
 void cariDataPelanggan() {
     string kata = bacaTeks("Masukkan ID atau nama pelanggan: ");
     int ditemukan = 0;
@@ -161,7 +175,7 @@ void cariDataPelanggan() {
     if (ditemukan == 0) cout << "Pelanggan tidak ditemukan.\n";
 }
 
-// Menu 4 : Ubah Data (nama pelanggan)
+// [Mhs 1] Menu 4 Ubah Data: mengganti nama pelanggan berdasarkan ID
 void ubahPelanggan() {
     Pelanggan *p = cariPelanggan(bacaTeks("Masukkan ID pelanggan yang diubah: "));
     if (p == nullptr) {
@@ -174,7 +188,7 @@ void ubahPelanggan() {
     cout << "Data pelanggan berhasil diubah.\n";
 }
 
-// Menu 5 : Hapus Data (pelanggan)
+// [Mhs 1] Menu 5 Hapus Data: menghapus pelanggan berdasarkan ID (dengan konfirmasi y/n)
 void hapusPelanggan() {
     Pelanggan *p = cariPelanggan(bacaTeks("Masukkan ID pelanggan yang dihapus: "));
     if (p == nullptr) {
@@ -197,6 +211,11 @@ void hapusPelanggan() {
     cout << "Pelanggan berhasil dihapus.\n";
 }
 
+// ============================================================
+//  BAGIAN MAHASISWA 2 : PROSES DAN PENGELOLAAN ANTREAN
+// ============================================================
+
+// [Mhs 2] Mencari antrean berdasarkan nomor, hasilnya pointer (nullptr jika tidak ada)
 Antrian *cariAntrean(int nomor) {
     for (Antrian *a = ptrAntrean; a < ptrAntrean + jumlahAntrean; a++) {
         if (a->nomor == nomor) return a;
@@ -204,7 +223,7 @@ Antrian *cariAntrean(int nomor) {
     return nullptr;
 }
 
-// Menu 6 (pilihan 1) : Tambah antrean
+// [Mhs 2] Menu 6 pilihan 1: membuat antrean baru (status Menunggu) dengan nomor otomatis
 void tambahAntrean() {
     if (jumlahAntrean >= MAKS) {
         cout << "Data antrean sudah penuh!\n";
@@ -228,6 +247,7 @@ void tambahAntrean() {
     cout << "Nomor antrean untuk " << p->nama << " : " << formatNomor(baru->nomor) << "\n";
 }
 
+// [Mhs 2] Menu 6 pilihan 2: memanggil antrean pertama yang Menunggu, statusnya jadi Sedang Dilayani
 void panggilAntrean() {
     for (Antrian *a = ptrAntrean; a < ptrAntrean + jumlahAntrean; a++) {
         if (a->status == MENUNGGU) {
@@ -243,6 +263,7 @@ void panggilAntrean() {
     cout << "Tidak ada antrean yang menunggu.\n";
 }
 
+// [Mhs 2] Menu 6 pilihan 3: menandai antrean yang sedang dilayani menjadi Selesai
 void selesaiLayanan() {
     int nomor = bacaAngka("Masukkan nomor antrean yang selesai (angka, contoh 3 untuk A003): ");
     if (nomor == -1) {
@@ -260,6 +281,11 @@ void selesaiLayanan() {
     cout << "Antrean " << formatNomor(nomor) << " selesai dilayani.\n";
 }
 
+// ============================================================
+//  BAGIAN MAHASISWA 3 : FILE, RIWAYAT, DAN LAPORAN
+// ============================================================
+
+// [Mhs 3] Menyimpan data pelanggan ke pelanggan.txt (ofstream)
 void simpanPelanggan() {
     ofstream file(FILE_PELANGGAN);
     if (!file.is_open()) {
@@ -275,6 +301,7 @@ void simpanPelanggan() {
     cout << "Data pelanggan disimpan ke " << FILE_PELANGGAN << ".\n";
 }
 
+// [Mhs 3] Menyimpan data antrean ke antrean.txt (fstream mode out)
 void simpanAntrean() {
     fstream file(FILE_ANTREAN, ios::out);
     if (!file.is_open()) {
@@ -290,11 +317,13 @@ void simpanAntrean() {
     cout << "Data antrean disimpan ke " << FILE_ANTREAN << ".\n";
 }
 
+// [Mhs 3] Menu 7 Simpan Data: menyimpan pelanggan dan antrean sekaligus
 void simpanData() {
     simpanPelanggan();
     simpanAntrean();
 }
 
+// [Mhs 3] Membaca data pelanggan dari pelanggan.txt (ifstream), divalidasi dulu sebelum dipakai
 void bacaPelanggan() {
     ifstream file(FILE_PELANGGAN);
     if (!file.is_open()) {
@@ -327,7 +356,7 @@ void bacaPelanggan() {
     cout << "Data pelanggan dibaca: " << jumlah << " pelanggan.\n";
 }
 
-// antrean.txt 
+// [Mhs 3] Membaca data antrean dari antrean.txt (fstream mode in), divalidasi dulu sebelum dipakai
 void bacaAntrean() {
     fstream file(FILE_ANTREAN, ios::in);
     if (!file.is_open()) {
@@ -363,12 +392,13 @@ void bacaAntrean() {
     cout << "Data antrean dibaca: " << jumlah << " antrean.\n";
 }
 
-// Menu 8 : Baca Data
+// [Mhs 3] Menu 8 Baca Data: membaca pelanggan dan antrean dari file sekaligus
 void bacaData() {
     bacaPelanggan();
     bacaAntrean();
 }
 
+// [Mhs 3] Menu 2 pilihan 2 dan 3: menampilkan seluruh antrean (true) atau hanya antrean aktif (false)
 void tampilAntrean(bool semua) {
     cout << (semua ? "\n===== SELURUH ANTREAN =====\n"
                    : "\n===== ANTREAN AKTIF =====\n");
@@ -390,7 +420,7 @@ void tampilAntrean(bool semua) {
     if (jumlah == 0) cout << "Tidak ada antrean.\n";
 }
 
-// Menu 3 (pilihan 2) : Cari antrean berdasarkan nomor
+// [Mhs 3] Menu 3 pilihan 2: mencari riwayat antrean berdasarkan nomor antrean
 void cariRiwayat() {
     int nomor = bacaAngka("Masukkan nomor antrean yang dicari (angka, contoh 3 untuk A003): ");
     if (nomor == -1) {
@@ -411,7 +441,7 @@ void cariRiwayat() {
     cout << "Status        : " << a->status << "\n";
 }
 
-// Menu 9 : Laporan
+// [Mhs 3] Menu 9 Laporan: rekap jumlah antrean per status dan daftar pelanggan yang telah dilayani
 void laporan() {
     int menunggu = 0, dilayani = 0, selesai = 0;
 
@@ -440,7 +470,11 @@ void laporan() {
     if (no == 0) cout << "(belum ada)\n";
 }
 
+// ============================================================
+//  MENU (bagian gabungan)
+// ============================================================
 
+// [Bersama] Submenu Menu 2 Tampilkan Data: pelanggan, seluruh antrean, atau antrean aktif
 void menuTampil() {
     cout << "\n--- TAMPILKAN DATA ---\n";
     cout << "1. Data pelanggan\n";
@@ -457,7 +491,7 @@ void menuTampil() {
     }
 }
 
-// Submenu Menu 3
+// [Bersama] Submenu Menu 3 Cari Data: pelanggan (ID/nama) atau antrean (nomor)
 void menuCari() {
     cout << "\n--- CARI DATA ---\n";
     cout << "1. Pelanggan berdasarkan ID atau nama\n";
@@ -472,7 +506,7 @@ void menuCari() {
     }
 }
 
-// Submenu Menu 6
+// [Bersama] Submenu Menu 6 Proses Transaksi: tambah, panggil, atau selesaikan antrean
 void menuTransaksi() {
     cout << "\n--- PROSES TRANSAKSI ANTREAN ---\n";
     cout << "1. Tambah antrean\n";
@@ -489,6 +523,7 @@ void menuTransaksi() {
     }
 }
 
+// [Bersama] Menampilkan menu utama (pilihan 1 sampai 9 dan 0)
 void tampilMenuUtama() {
     cout << "\n=============================================\n";
     cout << "         SISTEM ANTREAN PELAYANAN\n";
@@ -505,6 +540,7 @@ void tampilMenuUtama() {
     cout << "0. Keluar\n";
 }
 
+// [Bersama] Program utama: mengulang menu dan memanggil fungsi sesuai pilihan sampai memilih 0
 int main() {
     int pilihan;
 
