@@ -27,6 +27,8 @@ struct Antrian {
     string status;
 };
 
+Antrian *cariAntrean(int nomor);
+
 // [Mhs 1 & 2] Array penyimpan data dan pointer yang menunjuk ke elemen pertamanya
 Pelanggan daftarPelanggan[MAKS];
 Antrian   daftarAntrean[MAKS];
@@ -152,20 +154,25 @@ void tampilPelanggan() {
     cout << "Total pelanggan: " << jumlahPelanggan << "\n";
 }
 
-// [Mhs 1] Menu 3 pilihan 1: mencari pelanggan berdasarkan ID atau nama
+// [Mhs 3] Menu 3 pilihan 1: mencari berdasarkan nomor antrean
 void cariDataPelanggan() {
-    string kata = bacaTeks("Masukkan ID atau nama pelanggan: ");
-    int ditemukan = 0;
-
-    for (Pelanggan *p = ptrPelanggan; p < ptrPelanggan + jumlahPelanggan; p++) {
-        // cocok jika ID sama persis, atau nama mengandung kata yang dicari
-        if (!kata.empty() && (p->id == kata || p->nama.find(kata) != string::npos)) {
-            cout << p->id << " | " << p->nama << "\n";
-            ditemukan++;
-        }
+    int nomor = bacaAngka("Masukkan nomor antrean yang dicari (angka, contoh 3 untuk A003): ");
+    if (nomor == -1) {
+        cout << "Nomor antrean harus berupa angka.\n";
+        return;
     }
 
-    if (ditemukan == 0) cout << "Pelanggan tidak ditemukan.\n";
+    Antrian *a = cariAntrean(nomor);
+    if (a == nullptr) {
+        cout << "Antrean dengan nomor tersebut tidak ditemukan.\n";
+        return;
+    }
+
+    cout << "\n--- DATA ANTREAN DITEMUKAN ---\n";
+    cout << "Nomor antrean : " << formatNomor(a->nomor) << "\n";
+    cout << "ID pelanggan  : " << a->idPelanggan << "\n";
+    cout << "Nama          : " << namaDari(a->idPelanggan) << "\n";
+    cout << "Status        : " << a->status << "\n";
 }
 
 // [Mhs 1] Menu 4 Ubah Data: mengganti nama pelanggan berdasarkan ID

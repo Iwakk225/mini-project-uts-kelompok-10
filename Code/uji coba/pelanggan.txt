@@ -1,4 +1,2 @@
-3 4
-PLG01 Aditya
-PLG02 Adt
-PLG03 Naufal
+1 2
+PLG01 Adit
