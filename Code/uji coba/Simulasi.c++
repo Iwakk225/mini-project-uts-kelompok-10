@@ -5,7 +5,7 @@
 #include <cstdlib>
 using namespace std;
 
-const int MAKS = 100;
+const int MAKS = 10; // Dibatasi 10 pelanggan
 
 const string FILE_PELANGGAN = "pelanggan.txt";
 const string FILE_ANTREAN   = "antrean.txt";
