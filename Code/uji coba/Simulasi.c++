@@ -156,23 +156,22 @@ void tampilPelanggan() {
 
 // [Mhs 3] Menu 3 pilihan 1: mencari berdasarkan nomor antrean
 void cariDataPelanggan() {
-    int nomor = bacaAngka("Masukkan nomor antrean yang dicari (angka, contoh 3 untuk A003): ");
-    if (nomor == -1) {
-        cout << "Nomor antrean harus berupa angka.\n";
+    string kunci = bacaTeks("Masukkan ID atau nama pelanggan: ");
+    if (kunci.empty()) {
+        cout << "Kata kunci tidak boleh kosong.\n";
         return;
     }
 
-    Antrian *a = cariAntrean(nomor);
-    if (a == nullptr) {
-        cout << "Antrean dengan nomor tersebut tidak ditemukan.\n";
-        return;
+    int ketemu = 0;
+    for (Pelanggan *p = ptrPelanggan; p < ptrPelanggan + jumlahPelanggan; p++) {
+        if (p->id == kunci || p->nama.find(kunci) != string::npos) {
+            cout << "\n--- DATA PELANGGAN DITEMUKAN ---\n";
+            cout << "ID pelanggan : " << p->id << "\n";
+            cout << "Nama         : " << p->nama << "\n";
+            ketemu++;
+        }
     }
-
-    cout << "\n--- DATA ANTREAN DITEMUKAN ---\n";
-    cout << "Nomor antrean : " << formatNomor(a->nomor) << "\n";
-    cout << "ID pelanggan  : " << a->idPelanggan << "\n";
-    cout << "Nama          : " << namaDari(a->idPelanggan) << "\n";
-    cout << "Status        : " << a->status << "\n";
+    if (ketemu == 0) cout << "Pelanggan tidak ditemukan.\n";
 }
 
 // [Mhs 1] Menu 4 Ubah Data: mengganti nama pelanggan berdasarkan ID
